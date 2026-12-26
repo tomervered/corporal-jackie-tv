@@ -1,0 +1,16 @@
+{
+  "id": "com.corporaljackie.tv",
+  "version": "0.1.0",
+  "vendor": "Corporal Jackie",
+  "type": "web",
+  "main": "index.html",
+  "title": "Corporal Jackie",
+  "icon": "icon-80.png",
+  "largeIcon": "icon-130.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#171b16",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredMemory": 200,
+  "requiredACG": []
+}
