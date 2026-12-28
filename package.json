@@ -10,7 +10,8 @@
     "check": "tsc --noEmit",
     "test": "node --test tests/unit/*.test.mjs",
     "smoke": "node tests/smoke.mjs",
-    "package": "node scripts/build.mjs && node scripts/package.mjs"
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "single": "node scripts/build.mjs && node scripts/single.mjs"
   },
   "devDependencies": {
     "@webos-tools/cli": "^3.2.6",
