@@ -234,6 +234,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
       else close();
       return true;
     }
+    if (a === "stop") return close(), true;
     if (a === "playpause") return toggle(), true;
     if (a === "play") return video.play().catch(() => undefined), showBar(), true;
     if (a === "pause") return video.pause(), showBar(), true;

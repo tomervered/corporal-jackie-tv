@@ -139,6 +139,7 @@ h1, h2, p { margin: 0; }
 .field .icon { margin-right: .7rem; color: var(--muted); }
 .field-input { flex: 1; background: none; border: 0; color: inherit; font: inherit; font-size: 1rem; outline: none; min-width: 0; }
 .field-input::placeholder { color: var(--muted); }
+.field-input::-webkit-input-placeholder { color: var(--muted); }
 .field:focus { box-shadow: 0 0 0 .2rem var(--focus-bg); }
 .field.typing { box-shadow: 0 0 0 .2rem var(--accent); }
 .rows > p, .rows > .row-slot > p { margin: 1rem 3.5rem; }

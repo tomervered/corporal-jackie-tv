@@ -3,7 +3,7 @@
 // focusable item in that direction; a row (data-row) remembers the item
 // that had focus last, so coming back to a row lands where you left it.
 
-export type Action = "up" | "down" | "left" | "right" | "ok" | "back" | "playpause" | "play" | "pause" | "ff" | "rw" | "pageup" | "pagedown" | "search" | "tabprev" | "tabnext";
+export type Action = "up" | "down" | "left" | "right" | "ok" | "back" | "stop" | "playpause" | "play" | "pause" | "ff" | "rw" | "pageup" | "pagedown" | "search" | "tabprev" | "tabnext";
 
 type Handler = (a: Action, e?: KeyboardEvent) => boolean; // true = handled
 
@@ -189,6 +189,7 @@ const KEYS: { [code: number]: Action } = {
   179: "playpause",
   417: "ff",
   412: "rw",
+  413: "stop",
   33: "pageup",
   34: "pagedown",
 };

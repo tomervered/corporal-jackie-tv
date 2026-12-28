@@ -157,64 +157,55 @@ export function back(): void {
   setTimeout(() => (top.focus && document.body.contains(top.focus) ? nav.focus(top.focus) : nav.focusFirst(top.page.el)), 0);
 }
 
-/** A list to pick from, shown over the page. Resolves with the index, or -1 on Back. */
-export function choose(title: string, options: string[], selected: number): Promise<number> {
+/**
+ * Shows `content` in a box over the page, keeps focus inside it, and resolves
+ * with what `build` passes to `done`; Back (or a click outside) resolves with
+ * `cancel`.
+ */
+function dialog<T>(title: string, cancel: T, build: (done: (v: T) => void) => HTMLElement[]): Promise<T> {
   return new Promise((resolve) => {
     const prev = nav.current();
     let off: () => void = () => undefined;
-    const close = (i: number) => {
-      off();
-      nav.popScope();
-      if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
-      if (prev) nav.focus(prev);
-      resolve(i);
-    };
-    const list = h(
-      "div",
-      { class: "choose-list" },
-      options.map((o, i) =>
-        h(
-          "button",
-          { class: "f choose-item" + (i === selected ? " on" : ""), type: "button", "data-autofocus": i === selected || null, onclick: () => close(i) },
-          h("span", null, o),
-          i === selected ? icon("check") : null
-        )
-      )
-    );
-    const dlg: HTMLElement = h("div", { class: "dialog", onclick: (e: Event) => e.target === dlg && close(-1) }, h("div", { class: "dialog-box" }, h("h2", null, title), list));
-    document.body.appendChild(dlg);
-    off = nav.pushHandler((a) => (a === "back" ? (close(-1), true) : false));
-    nav.pushScope(dlg);
-    setTimeout(() => nav.focusFirst(dlg), 0);
-  });
-}
-
-/** A yes/no question. */
-export function confirmBox(title: string, text: string, yes: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const prev = nav.current();
-    let off: () => void = () => undefined;
-    const close = (v: boolean) => {
+    let closed = false;
+    const done = (v: T) => {
+      if (closed) return;
+      closed = true;
       off();
       nav.popScope();
       if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
       if (prev) nav.focus(prev);
       resolve(v);
     };
-    const dlg = h(
-      "div",
-      { class: "dialog" },
-      h(
-        "div",
-        { class: "dialog-box" },
-        h("h2", null, title),
-        h("p", { class: "muted" }, text),
-        h("div", { class: "dialog-buttons", "data-row": true }, button(yes, () => close(true), { cls: "primary" }), button("Cancel", () => close(false), { autofocus: true }))
-      )
-    );
+    const dlg: HTMLElement = h("div", { class: "dialog", onclick: (e: Event) => e.target === dlg && done(cancel) }, h("div", { class: "dialog-box" }, h("h2", null, title), build(done)));
     document.body.appendChild(dlg);
-    off = nav.pushHandler((a) => (a === "back" ? (close(false), true) : false));
+    off = nav.pushHandler((a) => (a === "back" ? (done(cancel), true) : false));
     nav.pushScope(dlg);
     setTimeout(() => nav.focusFirst(dlg), 0);
   });
+}
+
+/** A list to pick from. Resolves with the index, or -1 on Back. */
+export function choose(title: string, options: string[], selected: number): Promise<number> {
+  return dialog(title, -1, (done) => [
+    h(
+      "div",
+      { class: "choose-list" },
+      options.map((o, i) =>
+        h(
+          "button",
+          { class: "f choose-item" + (i === selected ? " on" : ""), type: "button", "data-autofocus": i === selected || null, onclick: () => done(i) },
+          h("span", null, o),
+          i === selected ? icon("check") : null
+        )
+      )
+    ),
+  ]);
+}
+
+/** A yes/no question. Cancel has focus first, so OK by accident does nothing. */
+export function confirmBox(title: string, text: string, yes: string): Promise<boolean> {
+  return dialog(title, false, (done) => [
+    h("p", { class: "muted" }, text),
+    h("div", { class: "dialog-buttons", "data-row": true }, button(yes, () => done(true), { cls: "primary" }), button("Cancel", () => done(false), { autofocus: true })),
+  ]);
 }

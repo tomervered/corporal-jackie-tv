@@ -164,6 +164,19 @@ await session("tv", { width: 1920, height: 1080 }, async (page) => {
   await key(page, "Enter");
   await page.waitForTimeout(300);
   await shot(page, "tv-12-addons");
+
+  // The TVs' own Back keys: webOS sends keyCode 461, Tizen 10009.
+  for (const code of [461, 10009]) {
+    await page.evaluate(() => (document.querySelector('.tab[data-tab="home"]')).focus());
+    await key(page, "Enter");
+    await page.waitForTimeout(300);
+    await key(page, "ArrowDown");
+    await key(page, "Enter");
+    await page.waitForSelector(".detail");
+    await page.evaluate((c) => document.dispatchEvent(new KeyboardEvent("keydown", { keyCode: c, bubbles: true })), code);
+    await page.waitForTimeout(300);
+    expect(!(await page.evaluate(() => { const d = document.querySelector(".detail"); return d && d.offsetParent; })), "Back key " + code + " should leave the details page");
+  }
 });
 
 await session("phone", { width: 390, height: 844 }, async (page) => {
