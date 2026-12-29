@@ -17,7 +17,7 @@ Two ways, picked by Settings > Streaming:
 | Desktop and phone browsers, page served over https or localhost | Yes |
 | The HTML file opened from disk | No (no service worker on file://) |
 | Samsung TVs from 2020 (Tizen 5.5+) | WebRTC yes; the service worker is tried when a torrent starts. If the packaged app is refused one, build the package with `TIZEN_HOSTED_URL` so it opens the app from an https address |
-| LG TVs | No: LG lets only partner apps use WebRTC |
+| LG TVs | No: LG lets only partner apps use WebRTC. Use the webOS edition below |
 
 Upload to peers is off until turned on: the app then never unchokes a peer, so it only downloads.
 
@@ -44,6 +44,9 @@ npm run dev       # rebuilds on change and serves http://localhost:8080
 `dist/web` is a static site: any web server can host it. Add-ons must allow cross-origin requests, which Stremio add-ons do. A page served over `https://` can't reach `http://` add-ons or a `http://` streaming server on your network, so for a home server, serve the page over `http://` too, or use the TV apps.
 
 ## LG webOS
+
+**The webOS edition** ([corporal-jackie-webos](https://github.com/tomervered/corporal-jackie-webos)) is this app plus a native torrent engine (libtorrent) that runs on the TV itself, so torrents play with no computer. At start-up the app asks its webOS service (`luna://com.corporaljackie.tv.engine/start`, `src/engine.ts`) to start the engine and keeps that request open; the engine answers on `127.0.0.1` with the Stremio streaming-server API, and torrents go there when no server is typed in Settings. The plain package below has no engine, so the call fails quietly and nothing changes.
+
 
 ```
 npm run package   # dist/com.corporaljackie.tv_<version>_all.ipk
@@ -103,6 +106,7 @@ In the player, with the bar hidden: OK pauses and shows the bar, Left and Right 
 | `src/nav.ts` | Focus moves for remote, keyboard and gamepad |
 | `src/app.ts` | Tabs, page stack and Back, pick-from-list and yes/no dialogs |
 | `src/player.ts` | The player and its bar |
+| `src/engine.ts` | The webOS edition's own torrent engine: starts it through the app's service, gives its address |
 | `src/webtorrent.ts` | In-app torrents: loads WebTorrent and its service worker on first use, picks the file, no-upload mode |
 | `src/pages/` | Home, Discover, Search, Details, Library, Add-ons, Settings |
 | `src/platform.ts` | webOS and Tizen differences: keys, leaving the app, interface size |
@@ -115,7 +119,7 @@ npm test          # unit tests: protocol and focus picking
 npm run build && npm run smoke
 ```
 
-The smoke test runs the built app in Chromium at TV (1920x1080), laptop and phone sizes against a made-up add-on and a made-up streaming server (`tests/fake-server.mjs`), using only the keyboard the way a remote does: Home, a row, details, Find streams, playing a torrent through the server, jumping 10 seconds, Continue Watching, Discover, a series, Search, Settings and the TVs' Back keys. It then seeds the test clip from a second browser over WebRTC through a local WebSocket tracker and plays it inside the app with WebTorrent. It fails on any page or console error and saves screenshots to `tests/out/`. It needs Playwright and ffmpeg.
+The smoke test runs the built app in Chromium at TV (1920x1080), laptop and phone sizes against a made-up add-on and a made-up streaming server (`tests/fake-server.mjs`), using only the keyboard the way a remote does: Home, a row, details, Find streams, playing a torrent through the server, the webOS edition's engine hand-off (a made-up service bridge), jumping 10 seconds, Continue Watching, Discover, a series, Search, Settings and the TVs' Back keys. It then seeds the test clip from a second browser over WebRTC through a local WebSocket tracker and plays it inside the app with WebTorrent. It fails on any page or console error and saves screenshots to `tests/out/`. It needs Playwright and ffmpeg.
 
 ## Privacy
 

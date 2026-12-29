@@ -1,6 +1,7 @@
 // Settings: categories in one row, big rows below (the Gallery TV look).
 
 import * as addons from "../addons";
+import * as engine from "../engine";
 import { Page, choose, confirmBox, openTab, refreshClock } from "../app";
 import { clear, h, icon, toast } from "../dom";
 import { field } from "../dom-field";
@@ -121,7 +122,7 @@ export function settingsPage(): Page {
         h(
           "div",
           { class: "set-note muted" },
-          h("p", null, s().streamingServer ? "Torrents play through the streaming server below." : inPage ? "No streaming server set. " + inPage : "No streaming server set, so torrents play inside this page (WebTorrent). It finds only peers that use WebRTC, so many torrents won't start; a streaming server finds all peers.")
+          h("p", null, s().streamingServer ? "Torrents play through the streaming server below." : engine.hasBuiltIn() ? "Torrents play through this app's own torrent engine, on this TV. No computer needed." : inPage ? "No streaming server set. " + inPage : "No streaming server set, so torrents play inside this page (WebTorrent). It finds only peers that use WebRTC, so many torrents won't start; a streaming server finds all peers.")
         )
       );
       rows.appendChild(
@@ -132,9 +133,10 @@ export function settingsPage(): Page {
             const me = indexOf(this);
             store.saveSettings({ uploadToPeers: !s().uploadToPeers });
             again(String(me));
-            toast("Takes effect after the app reloads.");
+            if (engine.hasBuiltIn()) engine.setUpload(s().uploadToPeers);
+            else toast("Takes effect after the app reloads.");
           },
-          "For torrents played inside this page. Off: you only download."
+          engine.hasBuiltIn() ? "For torrents this app fetches. Off: you only download." : "For torrents played inside this page. Off: you only download."
         )
       );
       const server = field({

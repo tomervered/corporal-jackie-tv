@@ -5,6 +5,7 @@
 // as an ordinary HTTP video.
 
 import * as addons from "./addons";
+import * as engine from "./engine";
 import { choose } from "./app";
 import { button, formatTime, h, icon } from "./dom";
 import * as nav from "./nav";
@@ -23,9 +24,9 @@ export interface PlayRequest {
 const HIDE_AFTER_MS = 4000;
 const SAVE_EVERY_MS = 5000;
 
-/** Torrents go to the streaming server when one is set, else to WebTorrent in this page. */
+/** Torrents go to a streaming server (typed in Settings, or the app's own engine), else to WebTorrent in this page. */
 function usesServer(s: Stream): boolean {
-  return !!s.infoHash && !!store.settings().streamingServer;
+  return !!s.infoHash && !!engine.server();
 }
 
 let open = false;
@@ -165,7 +166,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
       return;
     }
     if (!usesServer(req.stream)) return;
-    const base = store.settings().streamingServer.replace(/\/+$/, "");
+    const base = engine.server().replace(/\/+$/, "");
     const url = base + "/" + req.stream.infoHash + "/" + (req.stream.fileIdx >= 0 ? req.stream.fileIdx : -1) + "/stats.json";
     addons
       .getJson(url, 4000)
@@ -304,7 +305,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   video.addEventListener("error", () => {
     const code = video.error ? video.error.code : 0;
     root.classList.remove("waiting");
-    if (usesServer(req.stream) && !started) say("The streaming server at " + store.settings().streamingServer + " did not answer. Is it running?");
+    if (usesServer(req.stream) && !started) say(engine.hasBuiltIn() && !store.settings().streamingServer ? "The torrent engine did not answer. Restart the app." : "The streaming server at " + engine.server() + " did not answer. Is it running?");
     else if (code === 4) say("This TV can't play this video's format. Try another stream.");
     else say("The video stopped: network error.");
     showBar();
@@ -322,7 +323,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
     startVideo(req.stream.url);
   } else if (usesServer(req.stream)) {
     say("Asking the streaming server…");
-    startVideo(torrentUrl(store.settings().streamingServer, req.stream));
+    startVideo(torrentUrl(engine.server(), req.stream));
   } else {
     wt.open(req.stream, say).then(
       (t) => {

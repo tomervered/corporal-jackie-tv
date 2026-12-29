@@ -3,6 +3,7 @@
 // opens as a side panel on TVs and computers and in the page on phones.
 
 import * as addons from "../addons";
+import * as engine from "../engine";
 import { Page, choose } from "../app";
 import { button, card, clear, h, img, toast } from "../dom";
 import * as nav from "../nav";
@@ -126,7 +127,7 @@ export function detailPage(preview: MetaPreview, opts: { resume?: string } = {})
         choose("Playing torrents is off", ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
         return;
       }
-      if (!s.streamingServer && wt.unavailableReason()) {
+      if (!engine.server() && wt.unavailableReason()) {
         choose("Set a streaming server · " + wt.unavailableReason(), ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
         return;
       }

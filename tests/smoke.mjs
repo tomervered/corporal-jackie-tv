@@ -197,6 +197,58 @@ await session("laptop", { width: 1366, height: 768 }, async (page) => {
   await shot(page, "laptop-1-home");
 });
 
+// The webOS edition: the app asks its own service (a made-up
+// PalmServiceBridge here) to start the torrent engine, which answers with a
+// port; with no server typed in Settings, torrents go there.
+{
+  const ownSeed = Object.assign({}, seed, { "cj.settings": { playTorrents: true, streamingServer: "" } });
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await ctx.addInitScript(([s, port]) => {
+    if (!localStorage.getItem("cj.seeded")) {
+      for (const k in s) localStorage.setItem(k, JSON.stringify(s[k]));
+      localStorage.setItem("cj.seeded", "1");
+    }
+    window.PalmSystem = {};
+    window.__lunaCalls = [];
+    window.PalmServiceBridge = function () {
+      this.call = (uri, params) => {
+        window.__lunaCalls.push(uri + " " + params);
+        setTimeout(() => this.onservicecallback(JSON.stringify({ returnValue: true, port })), 50);
+      };
+    };
+  }, [ownSeed, PORT]);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push("webos-engine: " + e.message));
+  try {
+    await page.goto(base + "/");
+    await page.waitForSelector(".card", { timeout: 15000 });
+    await page.waitForTimeout(400);
+    const calls = await page.evaluate(() => window.__lunaCalls);
+    expect(calls.length === 1 && /^luna:\/\/com\.corporaljackie\.tv\.engine\/start .*"subscribe":true/.test(calls[0]), "should start the engine once, calls: " + calls);
+    await key(page, "ArrowDown");
+    await key(page, "Enter");
+    await page.waitForSelector(".detail-head .btn.primary");
+    await page.waitForTimeout(300);
+    await key(page, "Enter");
+    await page.waitForSelector(".stream");
+    await page.waitForTimeout(300);
+    await key(page, "ArrowDown");
+    await key(page, "Enter");
+    await page.waitForFunction(() => {
+      const v = document.querySelector("video");
+      return v && v.currentTime > 1.5;
+    }, null, { timeout: 15000 });
+    const src = await page.evaluate(() => document.querySelector("video").src);
+    expect(src.indexOf("http://127.0.0.1:" + PORT + "/0123456789abcdef0123456789abcdef01234567/0?tr=") === 0, "torrent should go to the app's engine, is " + src);
+    console.log("webOS edition engine used: " + src.slice(0, 80));
+  } catch (e) {
+    failed = true;
+    console.error("webos-engine FAILED: " + e.message);
+    await page.screenshot({ path: join(out, "webos-engine-failure.png") });
+  }
+  await ctx.close();
+}
+
 // In-page torrents (WebTorrent): a second browser seeds the clip over WebRTC
 // through a local WebSocket tracker; the app, with no streaming server set,
 // plays it inside the page.

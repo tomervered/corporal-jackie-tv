@@ -1,6 +1,7 @@
 // One local server for the smoke test: the built app (/), a made-up add-on
 // (/addon/...) and a made-up Stremio-compatible streaming server
-// (/server/{infoHash}/{fileIdx}). Everything sends CORS headers like the
+// (/server/{infoHash}/{fileIdx}, also at the root like the webOS
+// edition's own engine). Everything sends CORS headers like the
 // real ones do. Video: CJ_TEST_VIDEO (a .webm), served with Range support.
 
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -104,9 +105,9 @@ export function start(port, distDir, videoPath) {
       res.writeHead(200, { ...cors, "Content-Type": "text/plain" });
       return res.end("1\n00:00:01,000 --> 00:00:09,000\nHello from the test subtitles\n");
     }
-    if (url.match(/^\/server\/[0-9a-f]{40}\/-?\d+\/stats\.json$/)) return json({ peers: 7, downloadSpeed: 2400000 });
+    if (url.match(/^(\/server)?\/[0-9a-f]{40}\/-?\d+\/stats\.json$/)) return json({ peers: 7, downloadSpeed: 2400000 });
     if (url === "/server/settings") return json({ values: {} });
-    if (url === "/video.webm" || url.match(/^\/server\/[0-9a-f]{40}\/-?\d+$/)) return sendFile(req, res, videoPath, "video/webm", cors);
+    if (url === "/video.webm" || url.match(/^(\/server)?\/[0-9a-f]{40}\/-?\d+$/)) return sendFile(req, res, videoPath, "video/webm", cors);
     // The app itself.
     const file = join(distDir, url === "/" ? "index.html" : url);
     if (!file.startsWith(distDir) || !existsSync(file) || statSync(file).isDirectory()) {

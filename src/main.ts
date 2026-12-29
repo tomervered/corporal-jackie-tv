@@ -1,6 +1,7 @@
 // Start-up: palette and size, the remote, the tabs, then the default add-ons.
 
 import * as addons from "./addons";
+import * as engine from "./engine";
 import { mount, openTab, registerTab } from "./app";
 import * as nav from "./nav";
 import { addonsPage } from "./pages/addons-page";
@@ -19,6 +20,7 @@ function boot(): void {
   applyScale(s.uiSize);
   window.addEventListener("resize", () => applyScale(store.settings().uiSize));
   setUp();
+  engine.start();
   registerTab("home", homePage);
   registerTab("discover", discoverPage);
   registerTab("search", searchPage);
