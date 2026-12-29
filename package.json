@@ -15,7 +15,11 @@
   },
   "devDependencies": {
     "@webos-tools/cli": "^3.2.6",
+    "bittorrent-tracker": "^11.2.3",
     "esbuild": "^0.25.0",
     "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "webtorrent": "^3.0.21"
   }
 }

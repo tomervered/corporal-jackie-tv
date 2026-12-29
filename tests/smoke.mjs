@@ -42,7 +42,8 @@ function parseManifestLikeApp(m) {
 }
 
 const errors = [];
-const browser = await chromium.launch();
+// Loopback WebRTC between two headless pages needs real local addresses.
+const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns"] });
 let failed = false;
 
 async function session(name, viewport, fn) {
@@ -195,6 +196,65 @@ await session("laptop", { width: 1366, height: 768 }, async (page) => {
   await page.waitForTimeout(600);
   await shot(page, "laptop-1-home");
 });
+
+// In-page torrents (WebTorrent): a second browser seeds the clip over WebRTC
+// through a local WebSocket tracker; the app, with no streaming server set,
+// plays it inside the page.
+{
+  const { Server: Tracker } = await import("bittorrent-tracker");
+  const tracker = new Tracker({ udp: false, http: false, ws: true, stats: false });
+  await new Promise((r) => tracker.listen(PORT + 1, "127.0.0.1", r));
+  const trackerUrl = `ws://127.0.0.1:${PORT + 1}`;
+  const seedCtx = await browser.newContext();
+  const seeder = await seedCtx.newPage();
+  await seeder.goto(base + "/index.html");
+  const hash = await seeder.evaluate(async (tr) => {
+    const { default: WebTorrent } = await import("/webtorrent.min.js");
+    const blob = await (await fetch("/video.webm")).blob();
+    const file = new File([blob], "clip.webm", { type: "video/webm" });
+    const client = new WebTorrent({ tracker: { rtcConfig: { iceServers: [] } } });
+    return await new Promise((res) => client.seed(file, { announce: [tr] }, (t) => res(t.infoHash)));
+  }, trackerUrl);
+  await fetch(`${base}/seeded?hash=${hash}&tracker=${encodeURIComponent(trackerUrl)}`);
+  const inPageSeed = Object.assign({}, seed, { "cj.settings": { playTorrents: true, streamingServer: "" } });
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await ctx.addInitScript((s) => {
+    if (!localStorage.getItem("cj.seeded")) {
+      for (const k in s) localStorage.setItem(k, JSON.stringify(s[k]));
+      localStorage.setItem("cj.seeded", "1");
+    }
+    window.__cjWebTorrentOptions = { tracker: { rtcConfig: { iceServers: [] } } };
+  }, inPageSeed);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push("webtorrent: " + e.message));
+  try {
+    await page.goto(base + "/");
+    await page.waitForSelector(".card", { timeout: 15000 });
+    await page.waitForTimeout(400);
+    await key(page, "ArrowDown");
+    await key(page, "Enter");
+    await page.waitForSelector(".detail-head .btn.primary");
+    await page.waitForTimeout(300);
+    await key(page, "Enter");
+    await page.waitForSelector(".stream");
+    await key(page, "Enter");
+    await page.waitForFunction(() => {
+      const v = document.querySelector("video");
+      return v && v.currentTime > 1.5;
+    }, null, { timeout: 60000 });
+    const src = await page.evaluate(() => document.querySelector("video").src);
+    expect(/\/webtorrent\//.test(src), "video should play from the page's WebTorrent server, is " + src);
+    await shot(page, "webtorrent-player");
+    console.log("In-page torrent played: " + src);
+  } catch (e) {
+    failed = true;
+    console.error("webtorrent FAILED: " + e.message);
+    await page.screenshot({ path: join(out, "webtorrent-failure.png") });
+  }
+  await ctx.close();
+  await seedCtx.close();
+  tracker.close();
+}
 
 await browser.close();
 server.close();

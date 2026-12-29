@@ -13,6 +13,6 @@
 
 Each of them sees your IP address, as any website does. The app sends no cookies, no account, no device id, no analytics and no telemetry. Pages are sent with `no-referrer`.
 
-**Torrent peers** can see the IP address of the device running the streaming server, not the TV's. Playing torrents is off until you turn it on.
+**Torrent peers** see the IP address of the device that fetches the torrent: the streaming server's, or, for torrents played inside the app (WebTorrent), this device's. In-app torrents also contact the WebSocket trackers tracker.openwebtorrent.com, tracker.webtorrent.dev and tracker.btorrent.xyz, plus the add-on's own trackers, with the torrent's info hash. Playing torrents is off until you turn it on, and so is uploading.
 
 **Hosting the browser version.** If you host `dist/web` on a web host, that host may log visitors' IP addresses; say so in the host's privacy note before making it public.

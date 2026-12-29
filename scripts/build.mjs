@@ -19,6 +19,10 @@ mkdirSync(out, { recursive: true });
 const copy = () => {
   cpSync(join(root, "src", "index.html"), join(out, "index.html"));
   for (const f of ["icon.png"]) cpSync(join(root, "assets", f), join(out, f));
+  // WebTorrent (in-page torrents) and its service worker, loaded only when a torrent plays.
+  const wt = join(root, "node_modules", "webtorrent", "dist");
+  cpSync(join(wt, "webtorrent.min.js"), join(out, "webtorrent.min.js"));
+  cpSync(join(wt, "sw.min.js"), join(out, "wt-sw.js"));
 };
 copy();
 

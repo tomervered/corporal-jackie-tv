@@ -10,6 +10,7 @@ import { MetaDetail, MetaPreview, Stream, Video } from "../protocol";
 import * as store from "../store";
 import { openPlayer, PlayRequest } from "../player";
 import { openSettingsAt } from "./settings";
+import * as wt from "../webtorrent";
 
 export function detailPage(preview: MetaPreview, opts: { resume?: string } = {}): Page {
   const bg = img(preview.background || preview.poster, "detail-bg");
@@ -125,8 +126,8 @@ export function detailPage(preview: MetaPreview, opts: { resume?: string } = {})
         choose("Playing torrents is off", ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
         return;
       }
-      if (!s.streamingServer) {
-        choose("No streaming server yet", ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
+      if (!s.streamingServer && wt.unavailableReason()) {
+        choose("Set a streaming server · " + wt.unavailableReason(), ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
         return;
       }
     }

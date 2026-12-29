@@ -10,6 +10,7 @@ import { button, formatTime, h, icon } from "./dom";
 import * as nav from "./nav";
 import { MetaPreview, Stream, Subtitle, srtToVtt, torrentUrl } from "./protocol";
 import * as store from "./store";
+import * as wt from "./webtorrent";
 
 export interface PlayRequest {
   meta: MetaPreview;
@@ -22,8 +23,9 @@ export interface PlayRequest {
 const HIDE_AFTER_MS = 4000;
 const SAVE_EVERY_MS = 5000;
 
-export function sourceUrl(s: Stream): string {
-  return s.infoHash ? torrentUrl(store.settings().streamingServer, s) : s.url;
+/** Torrents go to the streaming server when one is set, else to WebTorrent in this page. */
+function usesServer(s: Stream): boolean {
+  return !!s.infoHash && !!store.settings().streamingServer;
 }
 
 let open = false;
@@ -72,6 +74,8 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   let subtitleUrl = "";
   let subs: Subtitle[] | null = null;
   let chosenSub = "";
+  let inPage: wt.BrowserTorrent | null = null;
+  let closed = false;
 
   const showBar = () => {
     barShown = true;
@@ -148,17 +152,26 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   };
 
   // While a torrent buffers, the server's stats say how it is going.
+  const showStats = (peers: number, speed: number) =>
+    say("Buffering · " + peers + (peers === 1 ? " peer" : " peers") + " · " + (speed / 1048576).toFixed(1) + " MB/s");
+
   const torrentStats = () => {
     if (!req.stream.infoHash) return;
+    if (inPage) {
+      if (!started || root.classList.contains("waiting")) {
+        const st = inPage.stats();
+        showStats(st.peers, st.speed);
+      }
+      return;
+    }
+    if (!usesServer(req.stream)) return;
     const base = store.settings().streamingServer.replace(/\/+$/, "");
     const url = base + "/" + req.stream.infoHash + "/" + (req.stream.fileIdx >= 0 ? req.stream.fileIdx : -1) + "/stats.json";
     addons
       .getJson(url, 4000)
       .then((st) => {
         if (started && !root.classList.contains("waiting")) return;
-        const peers = st && typeof st.peers === "number" ? st.peers : 0;
-        const speed = st && typeof st.downloadSpeed === "number" ? st.downloadSpeed : 0;
-        say("Buffering · " + peers + (peers === 1 ? " peer" : " peers") + " · " + (speed / 1048576).toFixed(1) + " MB/s");
+        showStats(st && typeof st.peers === "number" ? st.peers : 0, st && typeof st.downloadSpeed === "number" ? st.downloadSpeed : 0);
       })
       .catch(() => undefined);
   };
@@ -210,6 +223,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   };
 
   const close = () => {
+    closed = true;
     save();
     off();
     nav.popScope();
@@ -220,6 +234,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
     video.removeAttribute("src");
     video.load();
     if (subtitleUrl) URL.revokeObjectURL(subtitleUrl);
+    if (inPage) inPage.stop();
     if (root.parentNode) root.parentNode.removeChild(root);
     document.body.classList.remove("playing");
     open = false;
@@ -289,7 +304,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   video.addEventListener("error", () => {
     const code = video.error ? video.error.code : 0;
     root.classList.remove("waiting");
-    if (req.stream.infoHash && !started) say("The streaming server at " + store.settings().streamingServer + " did not answer. Is it running?");
+    if (usesServer(req.stream) && !started) say("The streaming server at " + store.settings().streamingServer + " did not answer. Is it running?");
     else if (code === 4) say("This TV can't play this video's format. Try another stream.");
     else say("The video stopped: network error.");
     showBar();
@@ -298,9 +313,30 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
   saveTimer = window.setInterval(save, SAVE_EVERY_MS);
   statsTimer = window.setInterval(torrentStats, 1500);
   root.classList.add("waiting");
-  say(req.stream.infoHash ? "Asking the streaming server…" : "Loading…");
-  video.src = sourceUrl(req.stream);
-  video.play().catch(() => undefined);
+  const startVideo = (url: string) => {
+    video.src = url;
+    video.play().catch(() => undefined);
+  };
+  if (!req.stream.infoHash) {
+    say("Loading…");
+    startVideo(req.stream.url);
+  } else if (usesServer(req.stream)) {
+    say("Asking the streaming server…");
+    startVideo(torrentUrl(store.settings().streamingServer, req.stream));
+  } else {
+    wt.open(req.stream, say).then(
+      (t) => {
+        if (closed) return t.stop();
+        inPage = t;
+        say("Buffering…");
+        startVideo(t.url);
+      },
+      (e: Error) => {
+        root.classList.remove("waiting");
+        say(e.message);
+      }
+    );
+  }
   showBar();
   nav.focus(playBtn);
 

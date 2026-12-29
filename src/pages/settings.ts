@@ -8,6 +8,7 @@ import * as nav from "../nav";
 import { applyScale, platform } from "../platform";
 import * as store from "../store";
 import { applyPalette, PALETTES } from "../theme";
+import * as wt from "../webtorrent";
 
 declare const __VERSION__: string;
 
@@ -112,11 +113,32 @@ export function settingsPage(): Page {
             store.saveSettings({ playTorrents: !s().playTorrents });
             again(String(me));
           },
-          "Needed to play torrent streams. Only play media you have the rights to. Peers can see the streaming server's IP address."
+          "Needed to play torrent streams. Only play media you have the rights to. Peers can see the IP address of the device that fetches the torrent: this one, or the streaming server."
+        )
+      );
+      const inPage = wt.unavailableReason();
+      rows.appendChild(
+        h(
+          "div",
+          { class: "set-note muted" },
+          h("p", null, s().streamingServer ? "Torrents play through the streaming server below." : inPage ? "No streaming server set. " + inPage : "No streaming server set, so torrents play inside this page (WebTorrent). It finds only peers that use WebRTC, so many torrents won't start; a streaming server finds all peers.")
+        )
+      );
+      rows.appendChild(
+        toggleRow(
+          "Upload to peers",
+          s().uploadToPeers,
+          function (this: HTMLElement) {
+            const me = indexOf(this);
+            store.saveSettings({ uploadToPeers: !s().uploadToPeers });
+            again(String(me));
+            toast("Takes effect after the app reloads.");
+          },
+          "For torrents played inside this page. Off: you only download."
         )
       );
       const server = field({
-        placeholder: "Streaming server, e.g. http://192.168.1.20:11470",
+        placeholder: "Streaming server (optional), e.g. http://192.168.1.20:11470",
         value: s().streamingServer,
         iconName: "link",
         onChange: (v) => {
@@ -124,6 +146,7 @@ export function settingsPage(): Page {
           if (clean && !/^https?:\/\/[^/]+/i.test(clean)) return toast("Write the address with http:// and the port.");
           store.saveSettings({ streamingServer: clean });
           toast(clean ? "Saved." : "Streaming server cleared.");
+          again("0");
         },
       });
       rows.appendChild(h("div", { class: "set-field" }, h("div", { class: "set-label" }, "Streaming server"), server.el));
@@ -146,8 +169,7 @@ export function settingsPage(): Page {
         h(
           "div",
           { class: "set-note muted" },
-          h("p", null, "TVs and browsers can't fetch torrents themselves. Like Stremio, this app asks a streaming server on another device to fetch the torrent and plays the result as a normal video."),
-          h("p", null, "Any Stremio-compatible streaming server works: the one inside Stremio's desktop app (port 11470), stremio-service, or the server in Docker on a home computer or NAS. Write its address above. On the same computer as this browser it is usually http://127.0.0.1:11470."),
+          h("p", null, "A streaming server fetches the torrent on another device and this app plays the result as a normal video, the way Stremio does. Any Stremio-compatible server works: Stremio's desktop app (port 11470), stremio-service, or the server in Docker."),
           h("p", null, "Web links and debrid links from add-ons play directly, with no server.")
         )
       );

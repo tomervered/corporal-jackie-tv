@@ -16,7 +16,8 @@ export interface Settings {
   clock: boolean;
   keepHistory: boolean;
   playTorrents: boolean; // off until the person turns it on
-  streamingServer: string; // a Stremio-compatible streaming server
+  streamingServer: string; // a Stremio-compatible streaming server; empty = in the browser (WebTorrent)
+  uploadToPeers: boolean; // in-browser torrents only; off until turned on
   subtitleLang: string; // ISO 639-2, "" = off
   firstRunDone: boolean;
 }
@@ -51,13 +52,6 @@ function write(name: string, value: unknown): void {
   }
 }
 
-export function defaultServer(): string {
-  // In a desktop browser the server usually runs on the same computer
-  // (Stremio's desktop app or stremio-service). On a TV there is no good
-  // guess: the person types their computer's address.
-  return isTv() ? "" : "http://127.0.0.1:11470";
-}
-
 export function isTv(): boolean {
   const w = window as any;
   return !!(w.PalmSystem || w.webOS || w.tizen) || /Web0S|webOS|Tizen|SMART-TV/i.test(navigator.userAgent);
@@ -70,6 +64,7 @@ const defaults: Settings = {
   keepHistory: true,
   playTorrents: false,
   streamingServer: "",
+  uploadToPeers: false,
   subtitleLang: "",
   firstRunDone: false,
 };
@@ -79,7 +74,7 @@ let settingsCache: Settings | null = null;
 export function settings(): Settings {
   if (!settingsCache) {
     const saved = read<Partial<Settings>>("settings", {});
-    settingsCache = Object.assign({}, defaults, { streamingServer: defaultServer() }, saved);
+    settingsCache = Object.assign({}, defaults, saved);
   }
   return settingsCache!;
 }

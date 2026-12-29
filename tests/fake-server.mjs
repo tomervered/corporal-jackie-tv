@@ -30,6 +30,10 @@ function metaOf(type, i, base) {
   };
 }
 
+// The smoke test seeds the clip from a second browser page with WebTorrent and
+// tells this server its info hash, so the add-on can list it.
+let seeded = null; // { hash, tracker }
+
 export function start(port, distDir, videoPath) {
   const server = createServer((req, res) => {
     const base = `http://127.0.0.1:${port}/addon`;
@@ -75,6 +79,14 @@ export function start(port, distDir, videoPath) {
       }
       return json({ meta });
     }
+    if (url === "/seeded") {
+      const q = new URLSearchParams(req.url.split("?")[1] || "");
+      seeded = { hash: q.get("hash"), tracker: q.get("tracker") };
+      return json({ ok: true });
+    }
+    if (url.match(/^\/addon\/stream\//) && seeded) {
+      return json({ streams: [{ name: "Test\n720p", title: "Torrent · seeded in a browser", infoHash: seeded.hash, sources: ["tracker:" + seeded.tracker] }] });
+    }
     if (url.match(/^\/addon\/stream\//)) {
       return json({
         streams: [
@@ -101,7 +113,7 @@ export function start(port, distDir, videoPath) {
       res.writeHead(404);
       return res.end();
     }
-    const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+    const types = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
     res.writeHead(200, { "Content-Type": types[extname(file)] || "application/octet-stream" });
     res.end(readFileSync(file));
   });

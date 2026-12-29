@@ -8,17 +8,28 @@ Corporal Jackie is a media player. It does not provide, host or sell any movies 
 
 ## How torrents play
 
-A TV can't run a torrent engine, and a browser can only reach WebRTC peers. So this app does what Stremio's web and TV apps do: it hands each torrent to a **streaming server** on another device, and plays the server's answer as an ordinary HTTP video.
+Two ways, picked by Settings > Streaming:
 
-The link has the same shape as in Stremio ([stremio-core, `stream.rs`](https://github.com/Stremio/stremio-core/blob/development/src/types/resource/stream.rs)):
+**Inside the app (WebTorrent), with no other device.** When no streaming server is set, the app fetches the torrent itself with [WebTorrent](https://webtorrent.io) and plays it through a service worker, with seeking. WebTorrent reaches only peers that speak WebRTC (other WebTorrent apps and some desktop clients, found through WebSocket trackers), so many ordinary torrents find no peers this way. It needs WebRTC and a service worker:
+
+| Where | Works? |
+| --- | --- |
+| Desktop and phone browsers, page served over https or localhost | Yes |
+| The HTML file opened from disk | No (no service worker on file://) |
+| Samsung TVs from 2020 (Tizen 5.5+) | WebRTC yes; the service worker is tried when a torrent starts. If the packaged app is refused one, build the package with `TIZEN_HOSTED_URL` so it opens the app from an https address |
+| LG TVs | No: LG lets only partner apps use WebRTC |
+
+Upload to peers is off until turned on: the app then never unchokes a peer, so it only downloads.
+
+**Through a streaming server.** As in Stremio's web and TV apps, a Stremio-compatible streaming server on another device fetches the torrent and the app plays the result as an ordinary HTTP video. The link has the same shape as in Stremio ([stremio-core, `stream.rs`](https://github.com/Stremio/stremio-core/blob/development/src/types/resource/stream.rs)):
 
 ```
 {server}/{infoHash}/{fileIdx or -1}?tr={tracker}&f={file must include}
 ```
 
-Any Stremio-compatible streaming server works: the one built into Stremio's desktop app (port 11470), `stremio-service`, or the server in Docker on a home computer or NAS. Set its address in Settings > Streaming, for example `http://192.168.1.20:11470`. In a desktop browser the default is `http://127.0.0.1:11470`. While a torrent buffers, the player shows the server's peers and speed from `{server}/{infoHash}/{fileIdx}/stats.json`.
+Any Stremio-compatible server works: the one built into Stremio's desktop app (port 11470), `stremio-service`, or the server in Docker on a home computer or NAS. Write its address in Settings > Streaming, for example `http://192.168.1.20:11470`. While a torrent buffers, the player shows the server's peers and speed from `{server}/{infoHash}/{fileIdx}/stats.json`.
 
-Playing torrents is off until you turn it on in Settings > Streaming. Web links and debrid links from add-ons play directly, with no server.
+Playing torrents is off until you turn it on in Settings > Streaming. Web links and debrid links from add-ons play directly, with neither.
 
 ## Build and run
 
@@ -92,6 +103,7 @@ In the player, with the bar hidden: OK pauses and shows the bar, Left and Right 
 | `src/nav.ts` | Focus moves for remote, keyboard and gamepad |
 | `src/app.ts` | Tabs, page stack and Back, pick-from-list and yes/no dialogs |
 | `src/player.ts` | The player and its bar |
+| `src/webtorrent.ts` | In-app torrents: loads WebTorrent and its service worker on first use, picks the file, no-upload mode |
 | `src/pages/` | Home, Discover, Search, Details, Library, Add-ons, Settings |
 | `src/platform.ts` | webOS and Tizen differences: keys, leaving the app, interface size |
 | `platforms/` | `appinfo.json` (webOS) and `config.xml` (Tizen) |
@@ -103,7 +115,7 @@ npm test          # unit tests: protocol and focus picking
 npm run build && npm run smoke
 ```
 
-The smoke test runs the built app in Chromium at TV (1920x1080), laptop and phone sizes against a made-up add-on and a made-up streaming server (`tests/fake-server.mjs`), using only the keyboard the way a remote does: Home, a row, details, Find streams, playing a torrent through the server, jumping 10 seconds, Continue Watching, Discover, a series, Search and Settings. It fails on any page or console error and saves screenshots to `tests/out/`. It needs Playwright and ffmpeg.
+The smoke test runs the built app in Chromium at TV (1920x1080), laptop and phone sizes against a made-up add-on and a made-up streaming server (`tests/fake-server.mjs`), using only the keyboard the way a remote does: Home, a row, details, Find streams, playing a torrent through the server, jumping 10 seconds, Continue Watching, Discover, a series, Search, Settings and the TVs' Back keys. It then seeds the test clip from a second browser over WebRTC through a local WebSocket tracker and plays it inside the app with WebTorrent. It fails on any page or console error and saves screenshots to `tests/out/`. It needs Playwright and ffmpeg.
 
 ## Privacy
 

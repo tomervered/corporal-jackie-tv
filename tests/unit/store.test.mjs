@@ -18,10 +18,11 @@ const store = await import(pathToFileURL(join(out, "store.mjs")).href);
 
 const meta = (id) => ({ id, type: "series", name: id, poster: "", posterShape: "poster", background: "", logo: "", description: "x".repeat(900), releaseInfo: "", imdbRating: "", genres: ["a", "b", "c", "d", "e"] });
 
-test("defaults: torrents off, browser server on this computer", () => {
+test("defaults: torrents and uploading off, no server (torrents play in the page)", () => {
   const s = store.settings();
   assert.equal(s.playTorrents, false);
-  assert.equal(s.streamingServer, "http://127.0.0.1:11470");
+  assert.equal(s.uploadToPeers, false);
+  assert.equal(s.streamingServer, "");
 });
 
 test("library toggles and keeps cards small", () => {
