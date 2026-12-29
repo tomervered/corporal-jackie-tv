@@ -40,7 +40,7 @@ interface WtClient {
 export function unavailableReason(): string {
   const w = window as any;
   const tizen = !!w.tizen;
-  if (!tizen && (w.PalmSystem || w.webOS)) return "LG TVs let only partner apps use WebRTC, which in-app torrents need.";
+  if (!tizen && (w.PalmSystem || w.webOS)) return "This app's own torrent engine is not running. It runs on an LG TV in Developer Mode (the webOS edition), not in LG's Simulator.";
   if (!w.RTCPeerConnection) return tizen ? "This TV has no WebRTC (Samsung TVs have it from 2020)." : "This browser has no WebRTC, which in-app torrents need.";
   if (!("serviceWorker" in navigator)) return tizen ? "This TV has no service workers, which in-app torrents need." : "This browser has no service workers, which in-app torrents need.";
   if (!tizen && location.protocol === "file:") return "Pages opened from a file can't play torrents by themselves. Open the app from a web address.";
