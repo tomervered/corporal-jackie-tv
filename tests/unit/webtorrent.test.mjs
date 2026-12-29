@@ -25,4 +25,5 @@ test("magnet keeps add-on trackers and adds browser trackers", () => {
   assert.ok(m.includes("tr=udp%3A%2F%2Ft%3A1"));
   assert.ok(m.includes("tr=wss%3A%2F%2Ftracker.openwebtorrent.com"));
   assert.ok(!m.includes("dht"));
+  assert.ok(wt.magnetFor(stream({ webSeeds: ["https://x.example/t/"] })).includes("ws=https%3A%2F%2Fx.example%2Ft%2F"));
 });

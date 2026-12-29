@@ -13,6 +13,20 @@ import { openPlayer, PlayRequest } from "../player";
 import { openSettingsAt } from "./settings";
 import * as wt from "../webtorrent";
 
+/** False, after saying why, when a torrent can't play here: torrents are off, or nothing can fetch them. */
+export function canPlay(stream: Stream): boolean {
+  if (!stream.infoHash) return true;
+  if (!store.settings().playTorrents) {
+    choose("Playing torrents is off", ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
+    return false;
+  }
+  if (!engine.server() && wt.unavailableReason()) {
+    choose("Set a streaming server · " + wt.unavailableReason(), ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
+    return false;
+  }
+  return true;
+}
+
 export function detailPage(preview: MetaPreview, opts: { resume?: string } = {}): Page {
   const bg = img(preview.background || preview.poster, "detail-bg");
   const body = h("div", { class: "detail-body" });
@@ -121,17 +135,7 @@ export function detailPage(preview: MetaPreview, opts: { resume?: string } = {})
   };
 
   const play = (req: PlayRequest) => {
-    const s = store.settings();
-    if (req.stream.infoHash) {
-      if (!s.playTorrents) {
-        choose("Playing torrents is off", ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
-        return;
-      }
-      if (!engine.server() && wt.unavailableReason()) {
-        choose("Set a streaming server · " + wt.unavailableReason(), ["Open Settings", "Cancel"], 0).then((i) => i === 0 && openSettingsAt("streaming"));
-        return;
-      }
-    }
+    if (!canPlay(req.stream)) return;
     if (closePanel) closePanel();
     openPlayer(req, () => render());
   };

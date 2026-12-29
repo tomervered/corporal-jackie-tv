@@ -78,3 +78,15 @@ test("focus picks the nearest item in a direction", () => {
   assert.equal(nav.pick(from, "down", items), 2);
   assert.equal(nav.pick(from, "up", items), -1);
 });
+
+test("a pasted magnet link becomes a torrent stream with its trackers and web seeds", () => {
+  const m = p.parseMagnet(
+    "magnet:?xt=urn:btih:08ADA5A7A6183AAE1E09D831DF6748D566095A10&dn=Sintel&tr=wss%3A%2F%2Ftracker.webtorrent.dev&tr=javascript%3Ax&ws=https%3A%2F%2Fwebtorrent.io%2Ftorrents%2F"
+  );
+  assert.equal(m.name, "Sintel");
+  assert.equal(m.stream.infoHash, "08ada5a7a6183aae1e09d831df6748d566095a10");
+  assert.deepEqual(m.stream.trackers, ["tracker:wss://tracker.webtorrent.dev"]);
+  assert.deepEqual(m.stream.webSeeds, ["https://webtorrent.io/torrents/"]);
+  assert.equal(p.parseMagnet("hello"), null);
+  assert.equal(p.parseMagnet("magnet:?dn=x"), null);
+});

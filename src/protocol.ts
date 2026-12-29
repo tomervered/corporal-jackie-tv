@@ -81,6 +81,7 @@ export interface Stream {
   trackers: string[]; // "tracker:..." / "dht:..." sources
   fileMustInclude: string[];
   needsHeaders: boolean; // the add-on asks for request headers a <video> can't send
+  webSeeds?: string[]; // https servers that hold the files (a magnet's ws=)
 }
 
 export interface Subtitle {
@@ -287,6 +288,36 @@ export function parseStreams(json: any, addonName: string): Stream[] {
     }
   }
   return out;
+}
+
+/** A pasted magnet link as a torrent stream; null if it isn't one. */
+export function parseMagnet(text: string): { stream: Stream; name: string } | null {
+  const t = text.trim();
+  if (!/^magnet:\?/i.test(t)) return null;
+  let infoHash = "";
+  let name = "";
+  const trackers: string[] = [];
+  const webSeeds: string[] = [];
+  for (const pair of t.slice(t.indexOf("?") + 1).split("&")) {
+    const eq = pair.indexOf("=");
+    if (eq < 0) continue;
+    const key = pair.slice(0, eq).toLowerCase();
+    let value = pair.slice(eq + 1);
+    try {
+      value = decodeURIComponent(value.replace(/\+/g, " "));
+    } catch (e) {
+      continue;
+    }
+    if (key === "xt" && /^urn:btih:[0-9a-f]{40}$/i.test(value)) infoHash = value.slice(9).toLowerCase();
+    else if (key === "dn") name = value;
+    else if (key === "tr" && /^(udp|https?|wss?):\/\//i.test(value)) trackers.push("tracker:" + value);
+    else if (key === "ws" && /^https?:\/\//i.test(value)) webSeeds.push(value);
+  }
+  if (!infoHash) return null;
+  return {
+    name: name || infoHash,
+    stream: { addonName: "Magnet link", name: "Magnet", title: name, url: "", infoHash, fileIdx: -1, trackers, fileMustInclude: [], needsHeaders: false, webSeeds },
+  };
 }
 
 export function parseSubtitles(json: any): Subtitle[] {

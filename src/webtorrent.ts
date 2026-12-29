@@ -101,6 +101,7 @@ export function magnetFor(s: Stream): string {
   const parts = ["xt=urn:btih:" + s.infoHash];
   const trackers = s.trackers.filter((t) => t.indexOf("tracker:") === 0).map((t) => t.slice("tracker:".length));
   for (const t of trackers.concat(BROWSER_TRACKERS)) parts.push("tr=" + encodeURIComponent(t));
+  for (const w of s.webSeeds || []) parts.push("ws=" + encodeURIComponent(w));
   return "magnet:?" + parts.join("&");
 }
 

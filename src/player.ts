@@ -134,6 +134,7 @@ export function openPlayer(req: PlayRequest, onClose: () => void): void {
 
   const save = () => {
     if (!started || !isFinite(video.duration) || video.duration <= 0) return;
+    if (req.meta.id.indexOf("magnet:") === 0) return; // a pasted link has no page to come back to
     const watched = video.currentTime / video.duration > 0.92;
     store.saveProgress({
       meta: req.meta,
